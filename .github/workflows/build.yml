@@ -39,6 +39,7 @@ jobs:
         if: runner.os == 'Linux'
         run: python3 scripts/isolate_sonames.py --verify
       - run: npm ci --ignore-scripts
+      - run: npm test
       - run: npm run build
       - run: npm run test:native
       - name: Record generated video in an isolated Linux session
@@ -93,3 +94,75 @@ jobs:
           name: noobs-publish-ready
           path: noobs-*.tgz
           if-no-files-found: error
+
+  release:
+    needs: package
+    if: github.repository == 'navali-creations/noobs' && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    concurrency:
+      group: noobs-releases
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@v4
+        with:
+          name: noobs-publish-ready
+          path: release
+      - name: Prepare version and checksum
+        id: version
+        run: |
+          VERSION=$(node -p "require('./package.json').version")
+          TAG="v${VERSION}-linux.${GITHUB_RUN_NUMBER}"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          (cd release && sha256sum noobs-*.tgz > SHA256SUMS)
+          cat > release-notes.md <<EOF
+          Experimental Linux x64 recording runtime, packaged with the Windows x64 runtime.
+
+          Built from commit ${GITHUB_SHA}. The package's internal version is ${VERSION}; the release tag adds the CI build number so each published build has its own download URL.
+
+          Includes prebuilt Node-API addons, OBS libraries/plugins, FFmpeg, ffprobe, and the recording mux helper. Installing the tarball does not require compiling the addon.
+
+          Linux requires glibc 2.38 or newer, Wayland, PipeWire, a working desktop portal/backend, and XWayland. Ubuntu 24.04 is the build/test baseline. Native X11 capture, macOS, and ARM64 are not supported.
+
+          Native loading, generated-video buffered recording, and package installation passed in this workflow. Real desktop portal capture still needs testing on Linux hardware.
+
+          In Hinekora, install this package using the noobs-linux alias. Hinekora's Windows build keeps its existing noobs dependency. See the README for the runtime layout and Linux launcher setup.
+
+          Download the tarball and SHA256SUMS together, then verify with: sha256sum -c SHA256SUMS
+
+          Build and validation: https://github.com/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}
+          EOF
+      - name: Publish versioned release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          EXISTING=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft 2>/dev/null || true)
+          if [ "$EXISTING" = "false" ]; then
+            echo "$TAG is already published; keeping its existing assets."
+            exit 0
+          fi
+
+          # A slower older build may finish after a newer commit. Publish it
+          # without replacing the repository's current Latest release.
+          LATEST=false
+          MAIN_SHA=$(gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/main" --jq .object.sha)
+          if [ "$MAIN_SHA" = "$GITHUB_SHA" ]; then LATEST=true; fi
+
+          if [ "$EXISTING" = "true" ]; then
+            # Recover a draft left by an interrupted asset upload.
+            gh release upload "$TAG" release/*.tgz release/SHA256SUMS \
+              --repo "$GITHUB_REPOSITORY" --clobber
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" \
+              --title "$TAG" --notes-file release-notes.md \
+              --draft=false --prerelease=false --latest="$LATEST"
+          else
+            gh release create "$TAG" release/*.tgz release/SHA256SUMS \
+              --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+              --title "$TAG" --notes-file release-notes.md --latest="$LATEST"
+          fi

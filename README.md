@@ -30,8 +30,8 @@ an older baseline. This package does not provide an X11 capture backend.
 npm install ./noobs-0.0.208.tgz
 ```
 
-Use the `noobs-publish-ready` artifact from this fork's build workflow. It
-contains both Windows and Linux addons and their platform runtimes. The
+Download the tarball from this fork's [releases](https://github.com/navali-creations/noobs/releases).
+It contains both Windows and Linux addons and their platform runtimes. The
 upstream npm `noobs` release does not automatically include this fork's changes.
 Installing a complete tarball uses its prebuilt Node-API addon and does not
 require a compiler. A source checkout still requires a native build.
@@ -208,7 +208,14 @@ xvfb-run -a dbus-run-session -- env \
 The build workflow preserves executable permissions with intermediate tar
 archives, then produces one npm tarball containing both platforms. `dist.js`
 materializes shared-library aliases because npm excludes symbolic links.
-The workflow builds artifacts only; it does not publish to npm or create a release.
+Every successful build of this fork's `main` branch automatically publishes the
+combined tarball and `SHA256SUMS` as a GitHub release. Tags and release titles use
+`v<package.json version>-linux.<CI build number>`, for example `v0.0.208-linux.2`.
+No manual upload or version bump is needed for each commit. Previously published
+assets are preserved when a workflow is rerun, and pull requests do not publish.
+The build for the current `main` commit is marked Latest so GitHub displays its
+version on the repository page. Linux remains experimental, as stated in each
+release's notes. This workflow does not publish to npm.
 
 ## License
 
