@@ -200,6 +200,7 @@ interface Noobs {
   CreateSource(name: string, type: string, settings?: ObsData): string; // Returns the name of the source, which may vary in the event of a name conflict.
   DeleteSource(name: string): void;
   GetSourceSettings(name: string): ObsData;
+  GetSourceCaptureState(name: string): "pending" | "ready" | "cancelled" | "failed" | "missing";
   SetSourceSettings(name: string, settings: ObsData): void;
   GetSourceProperties(name: string): ObsProperty[];
 

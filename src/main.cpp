@@ -11,6 +11,41 @@
 #include <algorithm>
 #include <cstdint>
 
+#ifdef __linux__
+#include <glib.h>
+#include <uv.h>
+
+namespace {
+uv_timer_t* portal_event_timer = nullptr;
+
+void stop_portal_events(void*) {
+  if (!portal_event_timer) return;
+  uv_timer_stop(portal_event_timer);
+  uv_close(reinterpret_cast<uv_handle_t*>(portal_event_timer), [](uv_handle_t* handle) {
+    delete reinterpret_cast<uv_timer_t*>(handle);
+  });
+  portal_event_timer = nullptr;
+}
+
+bool start_portal_events(napi_env env) {
+  if (portal_event_timer) return true;
+  uv_loop_t* loop = nullptr;
+  if (napi_get_uv_event_loop(env, &loop) != napi_ok) return false;
+  auto* timer = new uv_timer_t{};
+  if (uv_timer_init(loop, timer) != 0) { delete timer; return false; }
+  // Dispatch on Node's thread, keeping source destruction and portal callbacks
+  // serialized. A private GLib thread would race obs_source_release().
+  uv_timer_start(timer, [](uv_timer_t*) {
+    for (int i = 0; i < 16 && g_main_context_pending(nullptr); ++i)
+      g_main_context_iteration(nullptr, false);
+  }, 0, 10);
+  uv_unref(reinterpret_cast<uv_handle_t*>(timer));
+  portal_event_timer = timer;
+  return true;
+}
+}
+#endif
+
 ObsInterface* obs = nullptr;
 
 #ifdef _WIN32
@@ -37,10 +72,20 @@ Napi::Value ObsInit(const Napi::CallbackInfo& info) {
     Napi::ThreadSafeFunction::New(info.Env(), fn, "JavaScript callback", 0, 1);
 
   obs = new ObsInterface(distPath, logPath, jscb);
+#ifdef __linux__
+  if (!start_portal_events(info.Env())) {
+    delete obs;
+    obs = nullptr;
+    Napi::Error::New(info.Env(), "Could not initialize portal events").ThrowAsJavaScriptException();
+  }
+#endif
   return info.Env().Undefined();
 }
 
 Napi::Value ObsShutdown(const Napi::CallbackInfo& info) {
+#ifdef __linux__
+  stop_portal_events(nullptr);
+#endif
   delete obs;
   obs = nullptr;
   return info.Env().Undefined();
@@ -483,6 +528,18 @@ Napi::Value ObsGetSourceSettings(const Napi::CallbackInfo& info) {
   return result;
 }
 
+Napi::Value ObsGetSourceCaptureState(const Napi::CallbackInfo& info) {
+  if (!obs) {
+    Napi::Error::New(info.Env(), "Obs not initialized").ThrowAsJavaScriptException();
+    return info.Env().Undefined();
+  }
+  if (info.Length() != 1 || !info[0].IsString()) {
+    Napi::TypeError::New(info.Env(), "Expected one source name").ThrowAsJavaScriptException();
+    return info.Env().Undefined();
+  }
+  return Napi::String::New(info.Env(), obs->getSourceCaptureState(info[0].As<Napi::String>().Utf8Value()));
+}
+
 Napi::Value ObsSetSourceSettings(const Napi::CallbackInfo& info) {
   if (!obs) {
     blog(LOG_ERROR, "ObsSetSourceSettings called but obs is not initialized");
@@ -820,6 +877,9 @@ Napi::Value ObsSetSourceAudioTracks(const Napi::CallbackInfo& info) {
 }
 
 Napi::Object Init(Napi::Env env, Napi::Object exports) {
+#ifdef __linux__
+  napi_add_env_cleanup_hook(env, stop_portal_events, nullptr);
+#endif
   exports.Set("Init", Napi::Function::New(env, ObsInit));
   exports.Set("Shutdown", Napi::Function::New(env, ObsShutdown));
   exports.Set("SetRecordingCfg", Napi::Function::New(env, ObsSetRecordingCfg));
@@ -840,6 +900,7 @@ Napi::Object Init(Napi::Env env, Napi::Object exports) {
   exports.Set("CreateSource", Napi::Function::New(env, ObsCreateSource));
   exports.Set("DeleteSource", Napi::Function::New(env, ObsDeleteSource));
   exports.Set("GetSourceSettings", Napi::Function::New(env, ObsGetSourceSettings));
+  exports.Set("GetSourceCaptureState", Napi::Function::New(env, ObsGetSourceCaptureState));
   exports.Set("SetSourceSettings", Napi::Function::New(env, ObsSetSourceSettings));
   exports.Set("GetSourceProperties", Napi::Function::New(env, ObsGetSourceProperties));
   exports.Set("SetMuteAudioInputs", Napi::Function::New(env, ObsSetMuteAudioInputs));

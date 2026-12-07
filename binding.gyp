@@ -23,9 +23,11 @@
                 ],
             }],
             ['OS=="linux"', {
+                'cflags': [ "<!@(pkg-config --cflags glib-2.0)" ],
                 'libraries': [
                     "-L<(module_root_dir)/bin/native/linux",
                     "-l:libobs.so.30",
+                    "-lglib-2.0",
                 ],
                 'ldflags': [
                     "-Wl,-rpath,'$$ORIGIN/bin/linux'",

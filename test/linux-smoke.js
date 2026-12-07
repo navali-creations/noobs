@@ -39,6 +39,7 @@ async function main() {
     noobs.SetVideoEncoder('obs_x264', { preset: 'ultrafast', rate_control: 'CRF', crf: 28 });
     const source = noobs.CreateSource('Generated pixels', 'color_source_v3', { width: 320, height: 180, color: 0xff336699 });
     noobs.AddSourceToScene(source);
+    assert.equal(noobs.GetSourceCaptureState(source), 'ready');
     noobs.StartBuffer();
     await delay(1200);
     noobs.StartRecording(1);

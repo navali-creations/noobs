@@ -89,6 +89,7 @@ class ObsInterface {
     std::string createSource(std::string name, std::string type, obs_data_t* settings); // Create a new source, returns the name of the source which can vary from the requested.
     void deleteSource(std::string name); // Release a source.
     obs_data_t* getSourceSettings(std::string name); // Get the current settings.
+    std::string getSourceCaptureState(std::string name);
     void setSourceSettings(std::string name, obs_data_t* settings); // Set settings.
     obs_properties_t* getSourceProperties(std::string name); // Get the settings schema.
     void setMuteAudioInputs(bool mute); // Mute or unmute all audio inputs.

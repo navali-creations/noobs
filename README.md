@@ -108,6 +108,15 @@ const source = noobs.CreateSource('Capture', 'pipewire-window-capture-source', {
 noobs.AddSourceToScene(source);
 ```
 
+`GetSourceCaptureState(source)` returns `pending`, `ready`, `cancelled`,
+`failed`, or `missing`. Linux portal cancellation/failure comes from the
+bundled PipeWire plugin's private per-source state. It is not stored in
+capture settings or restore tokens. The Linux workflow rebuilds that plugin
+from pinned OBS 32.0.2 sources using `scripts/build_pipewire_capture.py`.
+On Linux, portal callbacks are dispatched through a bounded GLib event pump on
+Node's event loop. This keeps callbacks serialized with source destruction and
+stops the pump on OBS shutdown or environment cleanup.
+
 Linux microphone/output sources use PulseAudio and per-application audio uses
 the bundled PipeWire audio plugin. Windows WASAPI source IDs do not work on
 Linux. The host needs PipeWire, a working desktop portal/backend, and XWayland.

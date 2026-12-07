@@ -634,6 +634,19 @@ obs_data_t* ObsInterface::getSourceSettings(std::string name) {
   return settings;
 }
 
+std::string ObsInterface::getSourceCaptureState(std::string name) {
+  auto it = sources.find(name);
+  if (it == sources.end()) return "missing";
+
+  obs_source_t* source = it->second;
+  obs_data_t* private_settings = obs_source_get_private_settings(source);
+  std::string state = obs_data_get_string(private_settings, "noobs.portal-capture-state");
+  obs_data_release(private_settings);
+  if (state == "cancelled" || state == "failed") return state;
+  if (obs_source_get_width(source) > 0 && obs_source_get_height(source) > 0) return "ready";
+  return "pending";
+}
+
 void ObsInterface::setSourceSettings(std::string name, obs_data_t* settings) {
   blog(LOG_INFO, "Set source settings for: %s", name.c_str());
   auto it = sources.find(name);

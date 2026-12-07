@@ -10,4 +10,5 @@ test('loads the native addon and exposes the recording API', () => {
 
 test('rejects source access before OBS initialization', () => {
   assert.throws(() => noobs.GetSourceSettings('missing'), /Obs not initialized/);
+  assert.throws(() => noobs.GetSourceCaptureState('missing'), /Obs not initialized/);
 });

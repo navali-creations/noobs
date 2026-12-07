@@ -35,6 +35,10 @@ jobs:
           libgl1 libegl1 libpipewire-0.3-0 libpci3 libva2 libva-drm2 libva-x11-2
           libvdpau1 libvpl2 libluajit-5.1-2 libglib2.0-0t64 libxcb-shape0 libxv1
           patchelf xvfb xauth dbus pipewire libgl1-mesa-dri
+          pkg-config libpipewire-0.3-dev libglib2.0-dev libdrm-dev python3-gi
+      - name: Build PipeWire capture state support
+        if: runner.os == 'Linux'
+        run: python3 scripts/build_pipewire_capture.py
       - name: Verify Linux library linkage
         if: runner.os == 'Linux'
         run: python3 scripts/isolate_sonames.py --verify
@@ -42,6 +46,13 @@ jobs:
       - run: npm test
       - run: npm run build
       - run: npm run test:native
+      - name: Verify native portal cancellation on a private D-Bus session
+        if: runner.os == 'Linux'
+        run: |
+          timeout 45 xvfb-run -a dbus-run-session -- env \
+            LIBGL_ALWAYS_SOFTWARE=1 \
+            LD_LIBRARY_PATH="$PWD/dist/bin/linux" \
+            node test/linux-portal-state.js
       - name: Record generated video in an isolated Linux session
         if: runner.os == 'Linux'
         run: |
