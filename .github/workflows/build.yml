@@ -7,64 +7,89 @@ on:
     branches: [main]
   workflow_dispatch:
 
-jobs:
-  build-windows:
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 20
-      - run: npm install
-      - run: npm run build
-      - uses: actions/upload-artifact@v4
-        with:
-          name: dist-windows
-          path: dist/
+permissions:
+  contents: read
 
-  build-linux:
-    runs-on: ubuntu-22.04
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            platform: win32
+          - os: ubuntu-24.04
+            platform: linux
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
-      - run: sudo apt-get update && sudo apt-get install -y libx11-dev libxext-dev
-      - run: npm install
+          node-version: 24
+          cache: npm
+      - name: Install Linux libraries
+        if: runner.os == 'Linux'
+        run: >-
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends
+          libx11-dev libxext-dev libjansson4 libpulse0 libxcb-xinput0 libx11-xcb1
+          libgl1 libegl1 libpipewire-0.3-0 libpci3 libva2 libva-drm2 libva-x11-2
+          libvdpau1 libvpl2 libluajit-5.1-2 libglib2.0-0t64 libxcb-shape0 libxv1
+          patchelf xvfb xauth dbus pipewire libgl1-mesa-dri
+      - name: Verify Linux library linkage
+        if: runner.os == 'Linux'
+        run: python3 scripts/isolate_sonames.py --verify
+      - run: npm ci --ignore-scripts
       - run: npm run build
+      - run: npm run test:native
+      - name: Record generated video in an isolated Linux session
+        if: runner.os == 'Linux'
+        run: |
+          timeout 60 xvfb-run -a dbus-run-session -- env \
+            LIBGL_ALWAYS_SOFTWARE=1 \
+            LD_LIBRARY_PATH="$PWD/dist/bin/linux" \
+            PATH="$PWD/dist/bin/linux:$PATH" \
+            npm run test:smoke
+      - name: Pack and test the platform distribution
+        run: |
+          npm pack
+          npm run test:package
+      # Artifact ZIPs lose executable permissions. Preserve each platform's
+      # dist in a tar, then combine the native outputs on a Linux runner.
+      - name: Archive distribution
+        shell: bash
+        run: tar -cf noobs-${{ matrix.platform }}.tar dist
       - uses: actions/upload-artifact@v4
         with:
-          name: dist-linux
-          path: dist/
+          name: noobs-dist-${{ matrix.platform }}
+          path: noobs-${{ matrix.platform }}.tar
+          if-no-files-found: error
 
   package:
-    needs: [build-windows, build-linux]
-    runs-on: ubuntu-latest
+    needs: native
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-
-      # Download both platform dists
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
       - uses: actions/download-artifact@v4
         with:
-          name: dist-windows
-          path: dist-windows
-
-      - uses: actions/download-artifact@v4
-        with:
-          name: dist-linux
-          path: dist-linux
-
-      # Merge: start with windows dist, add linux binary
-      - run: |
-          mkdir -p dist
-          cp -r dist-windows/* dist/
-          cp dist-linux/noobs-linux-x64.node dist/
-
-      # Create the publish-ready tarball
+          pattern: noobs-dist-*
+          merge-multiple: true
+      - name: Combine platform distributions
+        run: |
+          tar -xf noobs-win32.tar
+          tar -xf noobs-linux.tar
+          test -f dist/noobs-win32-x64.node
+          test -f dist/noobs-linux-x64.node
+          test -x dist/bin/linux/ffmpeg
+          test -x dist/bin/linux/ffprobe
+          test -x dist/bin/linux/obs-ffmpeg-mux
+          test -f dist/bin/linux/libobs-opengl.so
       - run: npm pack
-
-      # Upload the tarball
       - uses: actions/upload-artifact@v4
         with:
           name: noobs-publish-ready
           path: noobs-*.tgz
+          if-no-files-found: error

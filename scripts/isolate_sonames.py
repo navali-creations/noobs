@@ -10,6 +10,11 @@ from pathlib import Path
 
 SUFFIX = "-noobs"
 
+# The PipeWire audio plugin was linked against the old OBS SONAME. A symlink
+# masks that in a source checkout, but npm omits symlinks. Once aliases are
+# materialized as regular files, loading .0 would initialize a second libobs.
+OBS_ALIASES = {"libobs.so.0": "libobs.so.30"}
+
 ISOLATED = [
     "libavcodec.so.63",
     "libavdevice.so.63",
@@ -114,7 +119,7 @@ def verify(targets: list[Path], root: Path) -> int:
         f"{t.relative_to(root)} -> {dep}"
         for t in targets
         for dep in needed(t)
-        if dep in ISOLATED
+        if dep in ISOLATED or dep in OBS_ALIASES
     ]
     for entry in stale:
         print(f"STALE    {entry}", file=sys.stderr)
@@ -150,15 +155,11 @@ def main() -> int:
         return verify(elves(bin_dir) + elves(plugin_dir), root)
 
     renames = rename(bin_dir)
-
-    if not renames:
-        print("nothing to rename, verifying")
-        return verify(elves(bin_dir) + elves(plugin_dir), root)
-
     targets = elves(bin_dir) + elves(plugin_dir)
-    repoint(targets, renames, root)
-    set_rpaths(bin_dir, plugin_dir, root)
-    relink(bin_dir, renames)
+    repoint(targets, {**renames, **OBS_ALIASES}, root)
+    if renames:
+        set_rpaths(bin_dir, plugin_dir, root)
+        relink(bin_dir, renames)
 
     return verify(elves(bin_dir) + elves(plugin_dir), root)
 

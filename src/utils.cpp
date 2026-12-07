@@ -434,7 +434,7 @@ void make_window_click_through(Display* display, Window window) {
     rect.y = 0;
     rect.width = 0;
     rect.height = 0;
-    
+
     // Set the input shape to empty, making the window click-through
     XShapeCombineRectangles(display, window, ShapeInput, 0, 0, &rect, 0, ShapeSet, 0);
 }

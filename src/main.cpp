@@ -300,7 +300,7 @@ Napi::Value ObsInitPreview(const Napi::CallbackInfo& info) {
   #elif defined(__linux__)
   // Electron passes a 4 byte integer to maintain 32-bit compat
   // https://github.com/electron/electron/issues/19068
-  constexpr size_t minBufferSize = sizeof(uint32_t); 
+  constexpr size_t minBufferSize = sizeof(uint32_t);
   #else
   constexpr size_t minBufferSize = sizeof(void*);
   #endif
@@ -405,7 +405,7 @@ Napi::Value ObsCreateSource(const Napi::CallbackInfo& info) {
     return info.Env().Undefined();
   }
 
-  bool valid = 
+  bool valid =
     (info.Length() == 2 || info.Length() == 3) &&
     info[0].IsString() && // Source name
     info[1].IsString() && // Source type
@@ -677,15 +677,15 @@ Napi::Value ObsSetSceneItemOrder(const Napi::CallbackInfo& info) {
 
   if (!valid) {
     Napi::TypeError::New(info.Env(), "Invalid arguments passed to ObsSetSceneItemOrder").ThrowAsJavaScriptException();
-    return info.Env().Undefined();  
+    return info.Env().Undefined();
   }
 
   std::string name = info[0].As<Napi::String>().Utf8Value();
   int movement_int = info[1].As<Napi::Number>().Int32Value();
-  
+
   // Cast to obs_order_movement enum
   obs_order_movement movement = static_cast<obs_order_movement>(movement_int);
-  
+
   obs->setSceneItemOrder(name, movement);
   return info.Env().Undefined();
 }

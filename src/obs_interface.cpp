@@ -97,6 +97,10 @@ void ObsInterface::load_module(const char* module, const char* data, bool allowF
   int openmod = obs_open_module(&ptr, module, data);
 
   if (openmod != MODULE_SUCCESS) {
+    if (allowFail) {
+      blog(LOG_WARNING, "Optional module could not be opened: %s, %d", module, openmod);
+      return;
+    }
     blog(LOG_ERROR, "Failed to open module: %s, %d", module, openmod);
     throw std::runtime_error("Failed to open module!");
   }
@@ -246,7 +250,7 @@ void ObsInterface::init_obs(const std::string& distPath) {
   }
 
 #ifdef _WIN32
-  std::vector<std::string> modules = { 
+  std::vector<std::string> modules = {
     "obs-x264",     // Software encoder
     "obs-ffmpeg",   // Contains AMF (AMD) encoder support
     "win-capture",  // Required for basically all forms of capture on Windows
@@ -1052,14 +1056,14 @@ void ObsInterface::showPreview() {
   XMapWindow(x11_display, preview_window);
   XFlush(x11_display);
   blog(LOG_INFO, "Preview child window shown");
-  
+
 #endif
   obs_display_set_enabled(display, true);
 }
 
 void ObsInterface::hidePreview() {
   blog(LOG_INFO, "ObsInterface::hidePreview");
-  
+
 #ifdef _WIN32
 
   if (preview_hwnd) {
@@ -1498,14 +1502,14 @@ void ObsInterface::setSceneItemOrder(std::string name, obs_order_movement moveme
   blog(LOG_INFO, "ObsInterface::setSceneItemOrder called for source: %s with movement: %d", name.c_str(), movement);
 
   obs_sceneitem_t *item = obs_scene_find_source(scene, name.c_str());
-  
+
   if (!item) {
     blog(LOG_WARNING, "Did not find scene item for source: %s", name.c_str());
     return;
   }
 
   obs_sceneitem_set_order(item, movement);
-  
+
   blog(LOG_INFO, "ObsInterface::setSceneItemOrder exited");
 }
 

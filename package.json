@@ -8,13 +8,20 @@
     "node": ">=14.0.0"
   },
   "scripts": {
+    "install": "node scripts/install.js",
     "build": "node-gyp rebuild && node dist.js",
+    "test": "node --test test/runtime.test.js test/dist.test.js test/install.test.js",
+    "test:native": "node --test test/native.test.js",
+    "test:smoke": "node test/linux-smoke.js",
+    "test:package": "node test/package.js",
     "test-errors": "ts-node --project test/tsconfig.json test/errors.ts",
     "test-preview": "ts-node --project test/tsconfig.json test/preview.ts",
     "configure-cursor-anysphere": "node-gyp configure -- -f compile_commands_json && copy build\\Release\\compile_commands.json src\\compile_commands.json"
   },
   "files": [
     "index.js",
+    "runtime.js",
+    "scripts/install.js",
     "index.d.ts",
     "binding.gyp",
     "bin/native/win64/obs.lib",
@@ -35,6 +42,6 @@
   },
   "repository": {
     "type": "git",
-    "url": "https://github.com/aza547/noobs.git"
+    "url": "https://github.com/navali-creations/noobs.git"
   }
 }

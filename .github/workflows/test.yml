@@ -1,25 +1,27 @@
 name: validate
+
 on:
   push:
-    branches: [ "main" ]
+    branches: [main]
   pull_request:
-    branches: [ "main" ]
+    branches: [main]
   workflow_dispatch:
+
+permissions:
+  contents: read
+
 jobs:
-  test:
-    runs-on: windows-latest
+  unit:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-24.04, macos-latest]
+    runs-on: ${{ matrix.os }}
     steps:
-      - name: checkout
-        uses: actions/checkout@v3
-      - name: setup node
-        uses: actions/setup-node@v3
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
-          node-version: 20
-      - name: install deps
-        run: npm install
-      - name: build
-        run: npm run build
-      - name: test/err
-        run: npm run test-errors
-      - name: test/preview
-        run: npm run test-preview
+          node-version: 24
+      # These tests use synthetic files and mocked loaders. No desktop,
+      # recording permissions, or native addon is needed, including on macOS.
+      - run: npm test
