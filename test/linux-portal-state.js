@@ -24,9 +24,12 @@ async function main() {
     initialized = true;
     assert.throws(() => noobs.GetSourceCaptureState(42), /source name/);
     assert.equal(noobs.GetSourceCaptureState('missing'), 'missing');
+    const unavailable = noobs.CreateSource('Unavailable source', 'noobs-missing-source-type', {});
+    assert.equal(noobs.GetSourceCaptureState(unavailable), 'missing');
+    noobs.DeleteSource(unavailable);
     for (const [code, expected] of [[1, 'cancelled'], [2, 'failed']]) {
       fs.writeFileSync(response, String(code));
-      const source = noobs.CreateSource('Synthetic portal request', 'pipewire-window-capture-source', {});
+      const source = noobs.CreateSource('Synthetic portal request', 'pipewire-screen-capture-source', {});
       noobs.AddSourceToScene(source);
       const deadline = Date.now() + 5000;
       while (noobs.GetSourceCaptureState(source) === 'pending' && Date.now() < deadline) await delay(25);

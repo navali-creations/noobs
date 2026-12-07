@@ -97,12 +97,12 @@ This package includes TypeScript definitions.
 
 ## Linux application integration
 
-Linux capture uses `pipewire-window-capture-source`. The desktop portal lets
+Linux capture uses `pipewire-screen-capture-source`. The desktop portal lets
 the user select a window or monitor. Create it with initial settings, including
 any persisted `RestoreToken`, rather than treating it as Windows' window list:
 
 ```javascript
-const source = noobs.CreateSource('Capture', 'pipewire-window-capture-source', {
+const source = noobs.CreateSource('Capture', 'pipewire-screen-capture-source', {
   // RestoreToken: savedToken,
 });
 noobs.AddSourceToScene(source);

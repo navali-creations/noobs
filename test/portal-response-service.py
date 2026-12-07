@@ -16,7 +16,7 @@ connection = Gio.bus_get_sync(Gio.BusType.SESSION, None)
 
 
 def get_property(_connection, _sender, _path, _interface, name):
-    return GLib.Variant('u', {'version': 4, 'AvailableSourceTypes': 3,
+    return GLib.Variant('u', {'version': 4, 'AvailableSourceTypes': 1,
                              'AvailableCursorModes': 3}[name])
 
 

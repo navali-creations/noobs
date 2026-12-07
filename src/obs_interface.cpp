@@ -639,6 +639,7 @@ std::string ObsInterface::getSourceCaptureState(std::string name) {
   if (it == sources.end()) return "missing";
 
   obs_source_t* source = it->second;
+  if (obs_get_source_output_flags(obs_source_get_id(source)) == 0) return "missing";
   obs_data_t* private_settings = obs_source_get_private_settings(source);
   std::string state = obs_data_get_string(private_settings, "noobs.portal-capture-state");
   obs_data_release(private_settings);
